@@ -19,8 +19,8 @@ describe("booking rules", () => {
     expect(quote(get("koraput-2-day-private"), "couple", 2)).toMatchObject({ totalPaise: null });
   });
 
-  it("Ramachandi is ₹600 per camp of 2 persons", () => {
-    expect(quote(get("ramachandi-camping"), "per-camp", 3)).toMatchObject({ units: 2, totalPaise: 120000 });
+  it("Ramachandi is ₹600 per camp of 2 persons, with a 50% stay advance", () => {
+    expect(quote(get("ramachandi-camping"), "per-camp", 3)).toMatchObject({ units: 2, totalPaise: 120000, advancePaise: 60000, balancePaise: 60000 });
   });
 
   it("completed or past departures are never upcoming", () => {

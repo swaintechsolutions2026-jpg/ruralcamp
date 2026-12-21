@@ -35,7 +35,7 @@ function Page() {
             The difference is in hotel category, room facilities and transportation. Exact hotels are shared when your booking is confirmed.
           </SectionHead>
           <div>
-            <p className="eyebrow text-earth">Typically included</p>
+            <p className="eyebrow text-sunset">Typically included</p>
             <div className="mt-4"><CheckList items={["Train tickets (Ex-Bhubaneswar options)", "Hotel accommodation", "Breakfast and dinner", "Sightseeing transport", "Dedicated guide", "Photography and videography"]} /></div>
             <p className="mt-6 text-sm text-muted-foreground">Inclusions can vary by pickup option — each departure page lists the details.</p>
           </div>

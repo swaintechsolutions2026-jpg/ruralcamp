@@ -44,7 +44,7 @@ function Page() {
             </table>
           </div>
           <div className="mt-12"><Itinerary days={two.itinerary!} /></div>
-          <Link to="/private-tours/$slug" params={{ slug: two.slug }} hash="book" className="mt-8 inline-block rounded-full bg-primary px-7 py-4 font-bold text-primary-foreground">Book this private tour</Link>
+          <Link to="/private-tours/$slug" params={{ slug: two.slug }} hash="book" className="mt-8 btn btn-primary">Book this private tour</Link>
         </div>
         <aside className="lg:sticky lg:top-28 lg:self-start"><EnquiryForm defaultCategory="Private tour" /></aside>
       </section>
@@ -52,7 +52,7 @@ function Page() {
         <img src={three.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-35" />
         <div className="relative mx-auto max-w-7xl px-5 py-24 md:px-8">
           <SectionHead light eyebrow={three.duration!} title={three.title}>{three.summary} From {formatINR(750000)}/person, based on four travellers.</SectionHead>
-          <Link to="/private-tours/$slug" params={{ slug: three.slug }} className="mt-8 inline-block rounded-full bg-gold px-7 py-4 font-bold text-accent-foreground">See the 4-day itinerary</Link>
+          <Link to="/private-tours/$slug" params={{ slug: three.slug }} className="mt-8 btn btn-light">See the 4-day itinerary</Link>
         </div>
       </section>
     </>

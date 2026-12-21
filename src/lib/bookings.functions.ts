@@ -72,12 +72,26 @@ const enquirySchema = z.object({
   budget: z.string().trim().max(60).optional(),
   preference: z.string().trim().max(30).optional(),
   message: z.string().trim().max(1500).optional(),
+  // Camping enquiry extras. Stored inside `message` so no database change is needed.
+  location: z.string().trim().max(80).optional(),
+  stayType: z.enum(["Camping", "Cottage"]).optional(),
+  checkOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
+}).refine((d) => !d.checkOut || !d.desiredDate || d.checkOut > d.desiredDate, {
+  message: "Check-out must be after check-in.",
+  path: ["checkOut"],
 });
 
 export const createEnquiry = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => enquirySchema.parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const details = [
+      data.location && `Preferred location: ${data.location}`,
+      data.stayType && `Stay type: ${data.stayType}`,
+      data.desiredDate && data.location && `Check-in: ${data.desiredDate}`,
+      data.checkOut && `Check-out: ${data.checkOut}`,
+    ].filter(Boolean);
+    const message = [details.join("\n"), data.message].filter(Boolean).join("\n\n") || null;
     const { error } = await supabaseAdmin.from("enquiries").insert({
       category: data.category,
       name: data.name,
@@ -87,8 +101,8 @@ export const createEnquiry = createServerFn({ method: "POST" })
       desired_date: data.desiredDate || null,
       pickup_point: data.pickupPoint || null,
       budget: data.budget || null,
-      preference: data.preference || null,
-      message: data.message || null,
+      preference: data.stayType ?? (data.preference || null),
+      message,
     });
     if (error) {
       console.error(error);
