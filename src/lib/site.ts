@@ -1,12 +1,14 @@
-import koraputRoad from "@/assets/koraput-road.asset.json";
-import deomaliClouds from "@/assets/deomali-clouds.asset.json";
-import rural from "@/assets/rural.asset.json";
-import kanta from "@/assets/kanta_bhasuni_temple.asset.json";
-import sabara from "@/assets/sabara_temple.asset.json";
-import kolab from "@/assets/kolab_dam.asset.json";
-import gupteswar from "@/assets/gupteswar_temple.asset.json";
-import duduma from "@/assets/duduma_waterfall.asset.json";
-import talamali from "@/assets/talamali1.asset.json";
+// Images are imported from the files in src/assets so Vite bundles them. This works in local
+// preview and on any host (the older *.asset.json links only resolve on Lovable's CDN).
+import koraputRoad from "@/assets/koraput-road.jpg";
+import deomaliClouds from "@/assets/deomali-clouds.jpg";
+import rural from "@/assets/rural.jpeg";
+import kanta from "@/assets/kanta_bhasuni_temple.jpg";
+import sabara from "@/assets/sabara_temple.jpeg";
+import kolab from "@/assets/kolab_dam.jpg";
+import gupteswar from "@/assets/gupteswar_temple.jpeg";
+import duduma from "@/assets/duduma_waterfall.jpg";
+import talamali from "@/assets/talamali1.jpeg";
 
 export const CONTACT = {
   phone: "+91 6371211372",
@@ -18,16 +20,28 @@ export const CONTACT = {
 };
 
 export const IMG = {
-  koraputRoad: koraputRoad.url,
-  deomali: deomaliClouds.url,
-  rural: rural.url,
-  kanta: kanta.url,
-  sabara: sabara.url,
-  kolab: kolab.url,
-  gupteswar: gupteswar.url,
-  duduma: duduma.url,
-  talamali: talamali.url,
+  koraputRoad: koraputRoad,
+  deomali: deomaliClouds,
+  rural: rural,
+  kanta: kanta,
+  sabara: sabara,
+  kolab: kolab,
+  gupteswar: gupteswar,
+  duduma: duduma,
+  talamali: talamali,
 };
+
+/** Main navigation, in the order shown in the header. */
+export const NAV = [
+  { to: "/", label: "Home" },
+  { to: "/camping", label: "Camping Locations" },
+  { to: "/experiences", label: "Experiences" },
+  { to: "/destinations", label: "Destinations" },
+  { to: "/rural-stay", label: "Rural Stay" },
+  { to: "/gallery", label: "Gallery" },
+  { to: "/about", label: "About Us" },
+  { to: "/contact", label: "Contact" },
+] as const;
 
 export const whatsappLink = (text: string) =>
   `${CONTACT.whatsapp}?text=${encodeURIComponent(text)}`;

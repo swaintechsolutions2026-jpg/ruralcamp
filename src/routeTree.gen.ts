@@ -13,7 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DestinationsRouteImport } from './routes/destinations'
+import { Route as ExperiencesRouteImport } from './routes/experiences'
 import { Route as GalleryRouteImport } from './routes/gallery'
+import { Route as RuralStayRouteImport } from './routes/rural-stay'
 import { Route as UpcomingToursRouteImport } from './routes/upcoming-tours'
 import { Route as CampingIndexRouteImport } from './routes/camping.index'
 import { Route as CampingSlugRouteImport } from './routes/camping.$slug'
@@ -41,9 +43,19 @@ const DestinationsRoute = DestinationsRouteImport.update({
   path: '/destinations',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExperiencesRoute = ExperiencesRouteImport.update({
+  id: '/experiences',
+  path: '/experiences',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GalleryRoute = GalleryRouteImport.update({
   id: '/gallery',
   path: '/gallery',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RuralStayRoute = RuralStayRouteImport.update({
+  id: '/rural-stay',
+  path: '/rural-stay',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UpcomingToursRoute = UpcomingToursRouteImport.update({
@@ -82,7 +94,9 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
   '/destinations': typeof DestinationsRoute
+  '/experiences': typeof ExperiencesRoute
   '/gallery': typeof GalleryRoute
+  '/rural-stay': typeof RuralStayRoute
   '/upcoming-tours': typeof UpcomingToursRoute
   '/camping/$slug': typeof CampingSlugRoute
   '/private-tours/$slug': typeof PrivateToursSlugRoute
@@ -95,7 +109,9 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
   '/destinations': typeof DestinationsRoute
+  '/experiences': typeof ExperiencesRoute
   '/gallery': typeof GalleryRoute
+  '/rural-stay': typeof RuralStayRoute
   '/upcoming-tours': typeof UpcomingToursRoute
   '/camping/$slug': typeof CampingSlugRoute
   '/private-tours/$slug': typeof PrivateToursSlugRoute
@@ -109,7 +125,9 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
   '/destinations': typeof DestinationsRoute
+  '/experiences': typeof ExperiencesRoute
   '/gallery': typeof GalleryRoute
+  '/rural-stay': typeof RuralStayRoute
   '/upcoming-tours': typeof UpcomingToursRoute
   '/camping/$slug': typeof CampingSlugRoute
   '/private-tours/$slug': typeof PrivateToursSlugRoute
@@ -124,7 +142,9 @@ export interface FileRouteTypes {
     | '/about'
     | '/contact'
     | '/destinations'
+    | '/experiences'
     | '/gallery'
+    | '/rural-stay'
     | '/upcoming-tours'
     | '/camping/$slug'
     | '/private-tours/$slug'
@@ -137,7 +157,9 @@ export interface FileRouteTypes {
     | '/about'
     | '/contact'
     | '/destinations'
+    | '/experiences'
     | '/gallery'
+    | '/rural-stay'
     | '/upcoming-tours'
     | '/camping/$slug'
     | '/private-tours/$slug'
@@ -150,7 +172,9 @@ export interface FileRouteTypes {
     | '/about'
     | '/contact'
     | '/destinations'
+    | '/experiences'
     | '/gallery'
+    | '/rural-stay'
     | '/upcoming-tours'
     | '/camping/$slug'
     | '/private-tours/$slug'
@@ -164,7 +188,9 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   ContactRoute: typeof ContactRoute
   DestinationsRoute: typeof DestinationsRoute
+  ExperiencesRoute: typeof ExperiencesRoute
   GalleryRoute: typeof GalleryRoute
+  RuralStayRoute: typeof RuralStayRoute
   UpcomingToursRoute: typeof UpcomingToursRoute
   CampingSlugRoute: typeof CampingSlugRoute
   PrivateToursSlugRoute: typeof PrivateToursSlugRoute
@@ -203,11 +229,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DestinationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/experiences': {
+      id: '/experiences'
+      path: '/experiences'
+      fullPath: '/experiences'
+      preLoaderRoute: typeof ExperiencesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/gallery': {
       id: '/gallery'
       path: '/gallery'
       fullPath: '/gallery'
       preLoaderRoute: typeof GalleryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rural-stay': {
+      id: '/rural-stay'
+      path: '/rural-stay'
+      fullPath: '/rural-stay'
+      preLoaderRoute: typeof RuralStayRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/upcoming-tours': {
@@ -260,7 +300,9 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   ContactRoute: ContactRoute,
   DestinationsRoute: DestinationsRoute,
+  ExperiencesRoute: ExperiencesRoute,
   GalleryRoute: GalleryRoute,
+  RuralStayRoute: RuralStayRoute,
   UpcomingToursRoute: UpcomingToursRoute,
   CampingSlugRoute: CampingSlugRoute,
   PrivateToursSlugRoute: PrivateToursSlugRoute,
