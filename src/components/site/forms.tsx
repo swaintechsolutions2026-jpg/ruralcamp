@@ -1,12 +1,12 @@
-import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { CheckCircle2, Info, MessageCircle } from "lucide-react";
-import { createBooking, createEnquiry } from "@/lib/bookings.functions";
-import { formatINR, type Product } from "@/lib/catalog";
-import { STAYS } from "@/lib/catalog";
+import { Info, MessageCircle, Send } from "lucide-react";
+import { formatINR, STAYS, type Product } from "@/lib/catalog";
 import { advanceLabel, eligibleOptions, quote } from "@/lib/pricing";
 import { whatsappLink } from "@/lib/site";
 import { CAMP_LOCATIONS, CAMP_PRICE, COTTAGE_MIN_PERSONS, COTTAGE_PRICE, inr } from "@/lib/camps";
+
+// All forms send the enquiry to Rural Camps on WhatsApp (+91 6371211372) with the details
+// pre-filled. Nothing is stored on a server, so there is no database to configure.
 
 const field = "mt-1.5 w-full min-h-12 rounded-[2px] border border-input bg-card px-3.5 py-3 text-base outline-none transition focus:border-forest focus:ring-2 focus:ring-forest/20";
 
@@ -19,98 +19,72 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const SAVE_FAILED = "We couldn't save this online right now. Please send it on WhatsApp instead — your details are already filled in.";
-
-/** Validation failures are the visitor's to fix; anything else is a server problem. */
-function explain(e: unknown): { message: string; saveFailed: boolean } {
-  const m = e instanceof Error ? e.message : "";
-  const invalid = m.startsWith("[") || m.includes('"path"') || /valid|must be|Enter a/i.test(m);
-  if (invalid) return { message: "Please check your name and phone number (and dates) and try again.", saveFailed: false };
-  return { message: SAVE_FAILED, saveFailed: true };
+/** Opens WhatsApp with the message. Falls back to same-tab navigation if a pop-up is blocked. */
+function openWhatsApp(message: string) {
+  const url = whatsappLink(message);
+  const w = window.open(url, "_blank", "noopener");
+  if (!w) window.location.href = url;
 }
 
-function FormError({ message, whatsapp }: { message: string; whatsapp?: string | null }) {
+const line = (label: string, value: string | number | undefined | null) => (value ? `${label}: ${value}` : null);
+const compose = (title: string, rows: (string | null)[], note?: string) =>
+  [`Hi Rural Camps, ${title}`, "", ...rows.filter((r): r is string => !!r), ...(note ? ["", note] : [])].join("\n");
+
+function SentPanel({ message, onEdit }: { message: string; onEdit: () => void }) {
   return (
-    <div role="alert" className="mt-4 space-y-3 text-sm">
-      <p className="font-semibold text-destructive">{message}</p>
-      {whatsapp && (
-        <a href={whatsappLink(whatsapp)} target="_blank" rel="noreferrer" className="btn btn-primary w-full">
-          <MessageCircle size={16} /> Send on WhatsApp
+    <div className="border border-border bg-card p-6 text-card-foreground md:p-10" role="status">
+      <MessageCircle className="text-forest" size={36} strokeWidth={1.5} />
+      <h3 className="mt-4 text-3xl">Finish in WhatsApp.</h3>
+      <p className="mt-3 text-muted-foreground">
+        We've opened WhatsApp with your details filled in. <strong className="text-foreground">Press Send there</strong> — we only receive your request once the message is sent. This is not a confirmed booking yet: we'll check availability, and a 50% advance confirms camping and cottage stays.
+      </p>
+      <pre className="mt-5 max-h-48 overflow-auto whitespace-pre-wrap bg-secondary p-4 font-sans text-sm leading-relaxed">{message}</pre>
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+        <a href={whatsappLink(message)} target="_blank" rel="noreferrer" className="btn btn-primary">
+          <MessageCircle size={18} /> Open WhatsApp again
         </a>
-      )}
+        <button type="button" onClick={onEdit} className="btn btn-ghost">Edit details</button>
+      </div>
     </div>
   );
 }
 
-type BookingResult = Awaited<ReturnType<typeof createBooking>> & { advanceLabel: string };
-
+/* ------------------------------------------------------------------------------------------------
+ * Booking request for a specific tour / stay
+ * ---------------------------------------------------------------------------------------------- */
 export function BookingForm({ product }: { product: Product }) {
-  const submit = useServerFn(createBooking);
   const [travellers, setTravellers] = useState(product.options[0]?.minTravellers ?? (product.type === "stay" ? 2 : 1));
   const options = useMemo(() => eligibleOptions(product, travellers), [product, travellers]);
   const [optionId, setOptionId] = useState(product.options[0]?.id ?? "");
   const activeId = options.some((o) => o.id === optionId) ? optionId : options[0]?.id ?? "";
   const q = activeId ? quote(product, activeId, travellers) : null;
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [fallback, setFallback] = useState<string | null>(null);
-  const [done, setDone] = useState<BookingResult | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    setBusy(true);
-    setErr(null);
-    setFallback(null);
-    try {
-      const res = await submit({
-        data: {
-          slug: product.slug,
-          optionId: activeId,
-          travellers,
-          travelDate: String(f.get("date") ?? ""),
-          name: String(f.get("name") ?? ""),
-          phone: String(f.get("phone") ?? ""),
-          email: String(f.get("email") ?? ""),
-          notes: String(f.get("notes") ?? ""),
-        },
-      });
-      setDone({ ...res, advanceLabel: advanceLabel(product) });
-    } catch (e) {
-      const x = explain(e);
-      setErr(x.message);
-      if (x.saveFailed) setFallback(`Hi Rural Camps, I'd like to book ${product.title} (${options.find((o) => o.id === activeId)?.label ?? ""}) for ${travellers} person(s)${String(f.get("date") ?? "") ? ` on ${String(f.get("date"))}` : ""}. My name is ${String(f.get("name") ?? "")}, phone ${String(f.get("phone") ?? "")}.`);
-    } finally {
-      setBusy(false);
-    }
+    const s = (k: string) => String(f.get(k) ?? "").trim();
+    const priced = q && !("error" in q) && q.totalPaise != null ? q : null;
+    const message = compose(
+      "I'd like to book:",
+      [
+        line("Package", product.title),
+        line("Option", q && !("error" in q) ? q.option.label : ""),
+        line("Travellers", travellers),
+        line("Date", product.dateLabel ?? s("date")),
+        priced ? line("Estimated total", formatINR(priced.totalPaise!)) : "Price: on request",
+        priced ? line(`Advance (${advanceLabel(product)})`, formatINR(priced.advancePaise!)) : null,
+        line("Name", s("name")),
+        line("Phone", s("phone")),
+        line("Email", s("email")),
+        line("Notes", s("notes")),
+      ],
+    );
+    setSent(message);
+    openWhatsApp(message);
   }
 
-  if (done) {
-    const msg = `Hi Rural Camps, I just requested a booking. Reference ${done.reference} — ${done.title} (${done.option}), ${done.travellers} traveller(s).`;
-    return (
-      <div className="border border-border bg-card p-6 md:p-8">
-        <CheckCircle2 className="text-primary" size={36} />
-        <h3 className="mt-4 text-3xl">Booking request received</h3>
-        <p className="mt-2 text-muted-foreground">Your reference is</p>
-        <p className="font-display text-4xl text-primary">{done.reference}</p>
-        {done.totalPaise != null ? (
-          <dl className="mt-6 grid grid-cols-3 gap-3 border-y border-border py-4 text-sm">
-            <div><dt className="text-muted-foreground">Total</dt><dd className="font-bold">{formatINR(done.totalPaise)}</dd></div>
-            <div><dt className="text-muted-foreground">{done.advanceLabel} advance</dt><dd className="font-bold">{formatINR(done.advancePaise!)}</dd></div>
-            <div><dt className="text-muted-foreground">Balance</dt><dd className="font-bold">{formatINR(done.balancePaise!)}</dd></div>
-          </dl>
-        ) : (
-          <p className="mt-4 text-sm text-muted-foreground">We'll share a price for your group shortly.</p>
-        )}
-        <p className="mt-4 text-sm text-muted-foreground">
-          Payment status: <strong>Not paid yet</strong>. Our team will check availability and send UPI / bank details for the advance on WhatsApp.
-        </p>
-        <a href={whatsappLink(msg)} target="_blank" rel="noreferrer" className="btn btn-primary mt-6">
-          <MessageCircle size={18} /> Send reference on WhatsApp
-        </a>
-      </div>
-    );
-  }
+  if (sent) return <SentPanel message={sent} onEdit={() => setSent(null)} />;
 
   return (
     <form onSubmit={onSubmit} className="space-y-4 border border-border bg-card p-6 md:p-8">
@@ -155,73 +129,49 @@ export function BookingForm({ product }: { product: Product }) {
             <p>Price on request — we'll send you a quote.</p>
           )}
           <p className="mt-3 text-xs text-muted-foreground">
-            No payment is taken now. We confirm availability first, then share advance payment details.
+            No payment is taken now. Your details open in WhatsApp; we confirm availability first, then share advance payment details.
             {product.type === "stay" ? " The remaining 50% is paid before your camp or room is allotted." : " Cancellation terms are shared before you pay."}
           </p>
         </div>
       )}
-      {err && <FormError message={err} whatsapp={fallback} />}
-      <button disabled={busy || !options.length} className="btn btn-primary w-full disabled:opacity-50">
-        {busy ? "Sending…" : "Request Booking"}
+      <button disabled={!options.length} className="btn btn-primary w-full disabled:opacity-50">
+        <Send size={16} /> Send Booking Request on WhatsApp
       </button>
     </form>
   );
 }
 
+/* ------------------------------------------------------------------------------------------------
+ * General enquiry (tours, groups, events)
+ * ---------------------------------------------------------------------------------------------- */
 const CATEGORIES = ["Private tour", "Custom tour", "Birthday camping", "Couple camping", "College group trip", "Corporate group tour", "Private event", "Family trip", "Camping / rural stay", "Other"];
 
 export function EnquiryForm({ defaultCategory = "Custom tour", title = "Get a custom quote" }: { defaultCategory?: string; title?: string }) {
-  const submit = useServerFn(createEnquiry);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [fallback, setFallback] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const s = (k: string) => String(f.get(k) ?? "");
-    const t = Number(s("travellers"));
-    setBusy(true);
-    setErr(null);
-    setFallback(null);
-    try {
-      await submit({
-        data: {
-          category: s("category"),
-          name: s("name"),
-          phone: s("phone"),
-          email: s("email"),
-          travellers: t > 0 ? t : undefined,
-          desiredDate: s("date"),
-          pickupPoint: s("pickup"),
-          budget: s("budget"),
-          preference: s("preference"),
-          message: s("message"),
-        },
-      });
-      setSent(`Hi Rural Camps, I just sent an enquiry (${s("category")}) for ${t || "?"} traveller(s). My name is ${s("name")}.`);
-    } catch (e) {
-      const x = explain(e);
-      setErr(x.message);
-      if (x.saveFailed) setFallback(`Hi Rural Camps, enquiry (${s("category")}) for ${t || "?"} traveller(s)${s("date") ? `, date ${s("date")}` : ""}${s("pickup") ? `, pickup ${s("pickup")}` : ""}. My name is ${s("name")}, phone ${s("phone")}. ${s("message")}`.trim());
-    } finally {
-      setBusy(false);
-    }
+    const s = (k: string) => String(f.get(k) ?? "").trim();
+    const message = compose(
+      `I'd like a quote (${s("category")}):`,
+      [
+        line("Name", s("name")),
+        line("Phone", s("phone")),
+        line("Travellers", s("travellers")),
+        line("Desired date", s("date")),
+        line("Pickup point", s("pickup")),
+        line("Budget", s("budget")),
+        line("Preference", s("preference")),
+        line("Email", s("email")),
+        line("Special requests", s("message")),
+      ],
+    );
+    setSent(message);
+    openWhatsApp(message);
   }
 
-  if (sent) {
-    return (
-      <div className="border border-border bg-card p-6 text-card-foreground md:p-8">
-        <CheckCircle2 className="text-primary" size={36} />
-        <h3 className="mt-4 text-3xl">Thank you — we've got it.</h3>
-        <p className="mt-2 text-muted-foreground">Our team will call or WhatsApp you soon. Want a faster reply?</p>
-        <a href={whatsappLink(sent)} target="_blank" rel="noreferrer" className="btn btn-primary mt-6">
-          <MessageCircle size={18} /> Continue on WhatsApp
-        </a>
-      </div>
-    );
-  }
+  if (sent) return <SentPanel message={sent} onEdit={() => setSent(null)} />;
 
   return (
     <form onSubmit={onSubmit} className="space-y-4 border border-border bg-card p-6 text-card-foreground md:p-8">
@@ -246,10 +196,7 @@ export function EnquiryForm({ defaultCategory = "Custom tour", title = "Get a cu
       </div>
       <Field label="Special requests"><textarea name="message" rows={3} maxLength={1500} className={field} /></Field>
       <Field label="Email (optional)"><input name="email" type="email" maxLength={255} className={field} /></Field>
-      {err && <FormError message={err} whatsapp={fallback} />}
-      <button disabled={busy} className="btn btn-primary w-full disabled:opacity-50">
-        {busy ? "Sending…" : "Get Custom Quote"}
-      </button>
+      <button className="btn btn-primary w-full"><Send size={16} /> Get Custom Quote on WhatsApp</button>
     </form>
   );
 }
@@ -269,14 +216,11 @@ const labelFor = (v: string) =>
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
 export function CampEnquiryForm({ defaultLocation = "", title = "Plan your camping trip" }: { defaultLocation?: string; title?: string }) {
-  const submit = useServerFn(createEnquiry);
   const [location, setLocation] = useState(LOCATION_OPTIONS.some((o) => o.value === defaultLocation) ? defaultLocation : "");
   const [stayType, setStayType] = useState<"Camping" | "Cottage">("Camping");
   const [guests, setGuests] = useState(2);
   const [checkIn, setCheckIn] = useState("");
-  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [fallback, setFallback] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
 
   const isNewLocation = CAMP_LOCATIONS.some((l) => l.slug === location);
@@ -290,7 +234,7 @@ export function CampEnquiryForm({ defaultLocation = "", title = "Plan your campi
       ? { total: Math.max(guests, COTTAGE_MIN_PERSONS) * COTTAGE_PRICE, note: guests < COTTAGE_MIN_PERSONS ? `Billed for the ${COTTAGE_MIN_PERSONS}-person room minimum.` : "Room allocation for your group is confirmed by our team." }
       : { total: guests * CAMP_PRICE, note: "GST included. Subject to camp availability." };
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const s = (k: string) => String(f.get(k) ?? "").trim();
@@ -299,55 +243,31 @@ export function CampEnquiryForm({ defaultLocation = "", title = "Plan your campi
       setErr("Check-out must be after check-in.");
       return;
     }
-    setBusy(true);
     setErr(null);
-    setFallback(null);
-    const locationLabel = labelFor(location || "not-sure");
-    try {
-      await submit({
-        data: {
-          category: "Camping / rural stay",
-          name: s("name"),
-          phone: s("phone"),
-          travellers: guests,
-          desiredDate: checkIn,
-          checkOut,
-          location: locationLabel,
-          ...(showType ? { stayType: type } : {}),
-          message: s("message"),
-        },
-      });
-      setSent(
-        `Hi Rural Camps, I just sent an enquiry: ${locationLabel}${showType ? `, ${type}` : ""}, ${guests} guest(s)${checkIn ? `, check-in ${checkIn}` : ""}${checkOut ? `, check-out ${checkOut}` : ""}. My name is ${s("name")}.`,
-      );
-    } catch (e) {
-      const x = explain(e);
-      setErr(x.message);
-      if (x.saveFailed) setFallback(`Hi Rural Camps, camping enquiry: ${locationLabel}${showType ? `, ${type}` : ""}, ${guests} guest(s)${checkIn ? `, check-in ${checkIn}` : ""}${checkOut ? `, check-out ${checkOut}` : ""}. My name is ${s("name")}, phone ${s("phone")}. ${s("message")}`.trim());
-    } finally {
-      setBusy(false);
-    }
+    const message = compose(
+      "I'd like to check availability for camping:",
+      [
+        line("Name", s("name")),
+        line("Phone", s("phone")),
+        line("Location", labelFor(location || "not-sure")),
+        showType ? line("Stay type", type) : null,
+        line("Guests", guests),
+        line("Check-in", checkIn),
+        line("Check-out", checkOut),
+        estimate ? line("Estimated price", `${inr(estimate.total)} (food and extras not included)`) : null,
+        line("Message", s("message")),
+      ],
+    );
+    setSent(message);
+    openWhatsApp(message);
   }
 
-  if (sent) {
-    return (
-      <div className="border border-border bg-card p-6 md:p-10" role="status">
-        <CheckCircle2 className="text-forest" size={36} strokeWidth={1.5} />
-        <h3 className="mt-4 text-3xl">Enquiry received — thank you.</h3>
-        <p className="mt-3 text-muted-foreground">
-          This is not a confirmed booking yet. Our team will check availability and call or WhatsApp you. Your booking is confirmed once the 50% advance is paid.
-        </p>
-        <a href={whatsappLink(sent)} target="_blank" rel="noreferrer" className="btn btn-primary mt-7">
-          <MessageCircle size={18} /> Continue on WhatsApp
-        </a>
-      </div>
-    );
-  }
+  if (sent) return <SentPanel message={sent} onEdit={() => setSent(null)} />;
 
   return (
     <form onSubmit={onSubmit} className="border border-border bg-card p-6 text-card-foreground md:p-10">
       <h3 className="text-3xl md:text-4xl">{title}</h3>
-      <p className="mt-2 text-sm text-muted-foreground">Send your details and we'll confirm availability. Sending this form does not confirm a booking.</p>
+      <p className="mt-2 text-sm text-muted-foreground">Fill in your details and we'll open WhatsApp with them ready to send. This does not confirm a booking.</p>
       <div className="mt-7 grid gap-5 sm:grid-cols-2">
         <Field label="Name"><input name="name" required minLength={2} maxLength={100} className={field} autoComplete="name" /></Field>
         <Field label="Phone number"><input name="phone" type="tel" required minLength={8} maxLength={20} pattern="[+0-9\s\-]{8,20}" className={field} autoComplete="tel" inputMode="tel" /></Field>
@@ -367,7 +287,7 @@ export function CampEnquiryForm({ defaultLocation = "", title = "Plan your campi
               {(["Camping", "Cottage"] as const).map((t) => {
                 const disabled = t === "Cottage" && !cottageAllowed;
                 return (
-                  <label key={t} className={`flex min-h-12 cursor-pointer items-center has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sunset justify-center gap-2 text-sm font-semibold transition ${type === t ? "bg-forest text-paper" : "bg-card"} ${disabled ? "cursor-not-allowed opacity-45" : ""}`}>
+                  <label key={t} className={`flex min-h-12 cursor-pointer items-center justify-center gap-2 text-sm font-semibold transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sunset ${type === t ? "bg-forest text-paper" : "bg-card"} ${disabled ? "cursor-not-allowed opacity-45" : ""}`}>
                     <input type="radio" name="stayType" value={t} checked={type === t} disabled={disabled} onChange={() => setStayType(t)} className="sr-only" />
                     {t}
                   </label>
@@ -398,10 +318,8 @@ export function CampEnquiryForm({ defaultLocation = "", title = "Plan your campi
         <Info size={14} className="mt-0.5 shrink-0" />
         A 50% advance confirms your booking; the remaining 50% is paid before allotment. Prices may vary on special occasions.
       </p>
-      {err && <FormError message={err} whatsapp={fallback} />}
-      <button disabled={busy} className="btn btn-sunset mt-6 w-full disabled:opacity-50">
-        {busy ? "Sending…" : "Send Enquiry"}
-      </button>
+      {err && <p className="mt-4 text-sm font-semibold text-destructive" role="alert">{err}</p>}
+      <button className="btn btn-sunset mt-6 w-full"><Send size={16} /> Send Enquiry on WhatsApp</button>
     </form>
   );
 }
