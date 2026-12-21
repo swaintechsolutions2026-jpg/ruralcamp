@@ -19,6 +19,29 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+const SAVE_FAILED = "We couldn't save this online right now. Please send it on WhatsApp instead — your details are already filled in.";
+
+/** Validation failures are the visitor's to fix; anything else is a server problem. */
+function explain(e: unknown): { message: string; saveFailed: boolean } {
+  const m = e instanceof Error ? e.message : "";
+  const invalid = m.startsWith("[") || m.includes('"path"') || /valid|must be|Enter a/i.test(m);
+  if (invalid) return { message: "Please check your name and phone number (and dates) and try again.", saveFailed: false };
+  return { message: SAVE_FAILED, saveFailed: true };
+}
+
+function FormError({ message, whatsapp }: { message: string; whatsapp?: string | null }) {
+  return (
+    <div role="alert" className="mt-4 space-y-3 text-sm">
+      <p className="font-semibold text-destructive">{message}</p>
+      {whatsapp && (
+        <a href={whatsappLink(whatsapp)} target="_blank" rel="noreferrer" className="btn btn-primary w-full">
+          <MessageCircle size={16} /> Send on WhatsApp
+        </a>
+      )}
+    </div>
+  );
+}
+
 type BookingResult = Awaited<ReturnType<typeof createBooking>> & { advanceLabel: string };
 
 export function BookingForm({ product }: { product: Product }) {
@@ -30,6 +53,7 @@ export function BookingForm({ product }: { product: Product }) {
   const q = activeId ? quote(product, activeId, travellers) : null;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [fallback, setFallback] = useState<string | null>(null);
   const [done, setDone] = useState<BookingResult | null>(null);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -37,6 +61,7 @@ export function BookingForm({ product }: { product: Product }) {
     const f = new FormData(e.currentTarget);
     setBusy(true);
     setErr(null);
+    setFallback(null);
     try {
       const res = await submit({
         data: {
@@ -52,7 +77,9 @@ export function BookingForm({ product }: { product: Product }) {
       });
       setDone({ ...res, advanceLabel: advanceLabel(product) });
     } catch (e) {
-      setErr(e instanceof Error && e.message.length < 160 ? e.message : "Please check your details and try again.");
+      const x = explain(e);
+      setErr(x.message);
+      if (x.saveFailed) setFallback(`Hi Rural Camps, I'd like to book ${product.title} (${options.find((o) => o.id === activeId)?.label ?? ""}) for ${travellers} person(s)${String(f.get("date") ?? "") ? ` on ${String(f.get("date"))}` : ""}. My name is ${String(f.get("name") ?? "")}, phone ${String(f.get("phone") ?? "")}.`);
     } finally {
       setBusy(false);
     }
@@ -133,7 +160,7 @@ export function BookingForm({ product }: { product: Product }) {
           </p>
         </div>
       )}
-      {err && <p className="text-sm font-semibold text-destructive" role="alert">{err}</p>}
+      {err && <FormError message={err} whatsapp={fallback} />}
       <button disabled={busy || !options.length} className="btn btn-primary w-full disabled:opacity-50">
         {busy ? "Sending…" : "Request Booking"}
       </button>
@@ -147,6 +174,7 @@ export function EnquiryForm({ defaultCategory = "Custom tour", title = "Get a cu
   const submit = useServerFn(createEnquiry);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [fallback, setFallback] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -156,6 +184,7 @@ export function EnquiryForm({ defaultCategory = "Custom tour", title = "Get a cu
     const t = Number(s("travellers"));
     setBusy(true);
     setErr(null);
+    setFallback(null);
     try {
       await submit({
         data: {
@@ -172,8 +201,10 @@ export function EnquiryForm({ defaultCategory = "Custom tour", title = "Get a cu
         },
       });
       setSent(`Hi Rural Camps, I just sent an enquiry (${s("category")}) for ${t || "?"} traveller(s). My name is ${s("name")}.`);
-    } catch {
-      setErr("Please check your name and phone number and try again.");
+    } catch (e) {
+      const x = explain(e);
+      setErr(x.message);
+      if (x.saveFailed) setFallback(`Hi Rural Camps, enquiry (${s("category")}) for ${t || "?"} traveller(s)${s("date") ? `, date ${s("date")}` : ""}${s("pickup") ? `, pickup ${s("pickup")}` : ""}. My name is ${s("name")}, phone ${s("phone")}. ${s("message")}`.trim());
     } finally {
       setBusy(false);
     }
@@ -215,7 +246,7 @@ export function EnquiryForm({ defaultCategory = "Custom tour", title = "Get a cu
       </div>
       <Field label="Special requests"><textarea name="message" rows={3} maxLength={1500} className={field} /></Field>
       <Field label="Email (optional)"><input name="email" type="email" maxLength={255} className={field} /></Field>
-      {err && <p className="text-sm font-semibold text-destructive" role="alert">{err}</p>}
+      {err && <FormError message={err} whatsapp={fallback} />}
       <button disabled={busy} className="btn btn-primary w-full disabled:opacity-50">
         {busy ? "Sending…" : "Get Custom Quote"}
       </button>
@@ -245,6 +276,7 @@ export function CampEnquiryForm({ defaultLocation = "", title = "Plan your campi
   const [checkIn, setCheckIn] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [fallback, setFallback] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
 
   const isNewLocation = CAMP_LOCATIONS.some((l) => l.slug === location);
@@ -269,6 +301,7 @@ export function CampEnquiryForm({ defaultLocation = "", title = "Plan your campi
     }
     setBusy(true);
     setErr(null);
+    setFallback(null);
     const locationLabel = labelFor(location || "not-sure");
     try {
       await submit({
@@ -287,8 +320,10 @@ export function CampEnquiryForm({ defaultLocation = "", title = "Plan your campi
       setSent(
         `Hi Rural Camps, I just sent an enquiry: ${locationLabel}${showType ? `, ${type}` : ""}, ${guests} guest(s)${checkIn ? `, check-in ${checkIn}` : ""}${checkOut ? `, check-out ${checkOut}` : ""}. My name is ${s("name")}.`,
       );
-    } catch {
-      setErr("Please check your name and phone number and try again — or WhatsApp us.");
+    } catch (e) {
+      const x = explain(e);
+      setErr(x.message);
+      if (x.saveFailed) setFallback(`Hi Rural Camps, camping enquiry: ${locationLabel}${showType ? `, ${type}` : ""}, ${guests} guest(s)${checkIn ? `, check-in ${checkIn}` : ""}${checkOut ? `, check-out ${checkOut}` : ""}. My name is ${s("name")}, phone ${s("phone")}. ${s("message")}`.trim());
     } finally {
       setBusy(false);
     }
@@ -363,7 +398,7 @@ export function CampEnquiryForm({ defaultLocation = "", title = "Plan your campi
         <Info size={14} className="mt-0.5 shrink-0" />
         A 50% advance confirms your booking; the remaining 50% is paid before allotment. Prices may vary on special occasions.
       </p>
-      {err && <p className="mt-4 text-sm font-semibold text-destructive" role="alert">{err}</p>}
+      {err && <FormError message={err} whatsapp={fallback} />}
       <button disabled={busy} className="btn btn-sunset mt-6 w-full disabled:opacity-50">
         {busy ? "Sending…" : "Send Enquiry"}
       </button>
